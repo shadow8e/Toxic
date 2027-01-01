@@ -53,7 +53,7 @@ fn fail(msg: &str) {
 }
 
 fn main() {
-    log("--- Toxic 0.2.0 starting ---");
+    log("--- Toxic 0.2.1 starting ---");
     std::panic::set_hook(Box::new(|info| fail(&info.to_string())));
     match tauri::webview_version() {
         Ok(v) => log(&format!("WebView2 {v}")),

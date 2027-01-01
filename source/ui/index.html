@@ -28,12 +28,30 @@ small,.dim{color:var(--dim)}.warn{color:var(--warn)}
 progress{width:100%;accent-color:var(--hot)}svg{width:100%;height:90px}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 .bento{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;max-width:520px;margin-bottom:12px}.tile{aspect-ratio:1;margin:0;display:flex;flex-direction:column;justify-content:space-between}.huge{font-size:20px;padding:12px 40px}
+html,body{height:100%;overflow:hidden;user-select:none}
+#app{height:100vh;display:flex;flex-direction:column}
+header{height:49px;padding:0 20px;flex-wrap:nowrap;gap:6px}
+.logo{font-weight:700;font-size:17px;color:var(--hot);background:var(--card);padding:5px 22px 5px 14px;border-radius:8px}.logo b{font-size:24px;vertical-align:-2px}
+#gear{width:34px;height:32px;padding:0;color:var(--hot);font-size:18px}
+.win{background:none;border:0;width:32px;padding:4px}
+nav{padding:11px 20px 0;gap:8px;border:0;flex-wrap:nowrap}
+nav button{flex:1;max-width:104px;height:46px;background:none;border:0;border-bottom:2px solid transparent;color:var(--dim)}
+nav button.on{background:var(--card);border-bottom-color:var(--hot);box-shadow:none;color:var(--text);font-weight:600}
+main{flex:1;min-height:0;overflow:auto;margin:0 20px 20px;max-width:none;padding:12px;background:#1d090d;border-radius:8px}
+#app>p{padding:4px 20px!important;font-size:12px}
+section:last-child{margin-bottom:0}
+.bento{grid-template-columns:repeat(4,minmax(0,1fr));max-width:none}.tile{padding:10px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:12px}
+.two .item{border:0;border-left:3px solid var(--deep);padding:4px 10px;margin-bottom:6px}.two .item>span:first-of-type{min-width:0}
+input[type=checkbox]{appearance:none;width:40px;height:21px;border-radius:11px;padding:0;margin:0;vertical-align:middle;background:var(--bg);position:relative;cursor:pointer}
+input[type=checkbox]::after{content:"";position:absolute;width:15px;height:15px;border-radius:50%;background:var(--dim);top:2px;left:3px}
+input[type=checkbox]:checked{background:var(--hot)}input[type=checkbox]:checked::after{background:#fff;left:21px}
+.ram{display:grid;grid-template-columns:360px 1fr;gap:22px;height:100%}.ram .left{text-align:center}.ram .bag{margin:0 auto;height:118px}.ram .drip{margin:0 auto}.ram .go,.ram .left button{width:100%}.ram .line{display:flex;justify-content:space-between;padding:9px 0}
+main section{padding:10px 12px}main h2{margin-bottom:6px}.two .item{margin-bottom:3px;padding:2px 10px;line-height:1.25}main>p{margin:0 0 8px}
 </style></head><body>
 <div id="app">
-<header><h1><b>☣</b> Toxic</h1>
-<label class="dim" hidden>Preview state <select id="demo"><option value="ok">Normal</option><option value="game">Game running</option><option value="ac">Anti-cheat running</option><option value="empty">Empty</option><option value="busy">Busy</option><option value="err">Error</option></select></label>
-<button id="gear" aria-label="Settings">⚙</button></header>
-<nav id="nav"></nav><p style="margin:0;padding:6px 14px" class="warn">Version 0.2: live figures, RAM clean and whitelist are real. Boost, Cleanup, Network and Startup are still demo.</p><div id="note"></div><main id="main"></main>
+<header data-tauri-drag-region><span class="logo"><b>☣</b> Toxic</span><span style="flex:1" data-tauri-drag-region></span><label class="dim" hidden>Preview state <select id="demo"><option value="ok">Normal</option><option value="game">Game running</option><option value="ac">Anti-cheat running</option><option value="empty">Empty</option><option value="busy">Busy</option><option value="err">Error</option></select></label><button id="gear" aria-label="Settings">⚙</button><button class="win" data-w="minimize" aria-label="Minimize">–</button><button class="win" data-w="toggleMaximize" aria-label="Maximize">□</button><button class="win" data-w="close" aria-label="Close">✕</button></header>
+<nav id="nav"></nav><p style="margin:0;padding:6px 14px" class="warn">Version 0.2.1: live figures, RAM clean and whitelist are real. Boost, Cleanup, Network and Startup are still demo.</p><div id="note"></div><main id="main"></main>
 </div>
 <script>
 const TABS=['Home','RAM','Cleanup','Network','Startup','Whitelist'];
@@ -63,16 +81,16 @@ const log=t=>S.log.unshift(t);
 const run=(k,done)=>{S.busy=k;render();setTimeout(()=>{S.busy='';done();render()},1800)};
 const tile=(n,v,s,p)=>`<section class="tile"><h2>${n}</h2><div class="big">${v}</div><small>${s}</small><progress max="100" value="${p}"></progress></section>`;
 const views={
-Home(){const e=S.demo==='err',l=S.live;return `<div class="bento">${tile('GPU','n/a','Not read yet',0)}${tile('CPU',l.CPU+'%',S.cores+' threads',l.CPU)}${tile('RAM',S.ram+'%',(S.total*S.ram/100).toFixed(1)+' of ${S.total.toFixed(0)} GB',S.ram)}${tile('Internet',e?'Down':l.Down.toFixed(1)+' Mbit/s',e?'Router answers, internet does not':'Download now, up '+S.up.toFixed(1)+' Mbit/s',e?0:l.Down)}</div>`+
+Home(){const e=S.demo==='err',l=S.live;return `<div class="bento">${tile('GPU','n/a','Not read yet',0)}${tile('CPU',l.CPU+'%',S.cores+' threads',l.CPU)}${tile('RAM',S.ram+'%',(S.total*S.ram/100).toFixed(1)+' of '+S.total.toFixed(1)+' GB',S.ram)}${tile('Internet',e?'Down':l.Down.toFixed(1)+' Mbit/s',e?'Router answers, internet does not':'Download now, up '+S.up.toFixed(1)+' Mbit/s',e?0:l.Down)}</div>`+
 sec('Boost',btn('Scan','scan','',off())+' '+btn('Boost ticked apps','boost','go',off(!S.scan))+(S.scan?S.heavy.map((a,i)=>white(a.n)?'':item(a.n,size(a.mb),box('tick:heavy:'+i,a.t,a.n))).join(''):'<p class="dim">Scan to find heavy apps. Whitelisted apps are never listed.</p>'))+
 sec('Recent changes',empty()||!S.log.length?'<p class="dim">Nothing has been changed yet.</p>':S.log.slice(0,4).map(t=>`<div class="item"><span>${esc(t)}</span></div>`).join(''))},
-RAM(){return sec('Memory',`<div class="row ${S.busy==='ram'||S.demo==='busy'?'busy':''}"><div><div class="bag"><i style="height:${S.ram}%"></i></div><div class="drip"></div></div><div><div class="big">${S.ram}%</div><p class="dim">${(S.total*S.ram/100).toFixed(1)} of ${S.total.toFixed(0)} GB in use</p>${btn('Clean','ram','go huge',off())}<p><label>${box('deep',S.deep,'Deep clean')} Deep clean</label></p><p>${S.freed}</p><p><label>${box('auto',S.auto,'Auto clean')} Auto clean above 80% (normal clean only)</label></p></div></div>`)},
+RAM(){return `<div class="ram"><div class="left ${S.busy==='ram'?'busy':''}"><div class="bag"><i style="height:${S.ram}%"></i></div><div class="drip"></div><div class="big">${S.ram}%</div><p class="dim">${(S.total*S.ram/100).toFixed(1)} GB of ${S.total.toFixed(1)} GB</p>${btn('Clean RAM','ram','go huge',off())}<p class="dim">${esc(S.freed||'Ready')}</p></div><div>${[['auto','Auto clean above 80% (every 5 min at most)'],['deep','Deep clean (manual, may stutter)']].map(([k,l])=>`<label class="line"><span>${l}</span>${box(k,S[k],l)}</label>`).join('')}</div></div>`},
 Cleanup(){const tabs=`<p>${['Files','Old devices and drivers'].map(t=>btn(t,'sub:'+t,S.sub===t?'on':'')).join(' ')}</p>`;
 if(empty())return tabs+sec(S.sub,'<p class="dim">Nothing to clean.</p>');
 if(S.sub!=='Files')return tabs+sec('Old devices and drivers',S.old.map((a,i)=>item(a.n,a.s,box('tick:old:'+i,a.t,a.n))).join('')+btn('Remove ticked (restore point first)','dev','go',off(!S.old.some(a=>a.t))));
 if(!S.clean)return tabs+sec('Files',`<p class="dim">Scan to measure what can be removed.</p>${btn('Scan files','cscan','go',off())}`);
 const total=S.files.filter(a=>a.t).reduce((s,a)=>s+a.mb,0);
-return tabs+sec(`You will free ${size(total)}`,S.files.map((a,i)=>item(a.n,size(a.mb)+(a.check?' <b class="warn">Check first</b>':''),box('tick:files:'+i,a.t,a.n))).join('')+(S.busy==='del'?'<progress></progress>':S.confirm?`<p class="warn">Delete the ticked items? This cannot be undone.</p>${btn('Keep files','keep','go')} ${btn('Delete','del','',off())}`:btn('Clean ticked','ask','go',off(!total))))},
+return tabs+sec(`You will free ${size(total)}`,'<div class="two">'+S.files.map((a,i)=>item(a.n,size(a.mb)+(a.check?' <b class="warn">Check first</b>':''),box('tick:files:'+i,a.t,a.n))).join('')+'</div>'+(S.busy==='del'?'<progress></progress>':S.confirm?`<p class="warn">Delete the ticked items? This cannot be undone.</p>${btn('Keep files','keep','go')} ${btn('Delete','del','',off())}`:btn('Clean ticked','ask','go',off(!total))))},
 Network(){if(S.demo==='err')return sec('Live traffic unavailable',`<p class="warn">Traffic tracing could not start. Run Toxic as administrator, then retry.</p>${btn('Retry','sim')}`);
 const ac=S.demo==='ac',dis=ac?'disabled':'';
 return sec('Ping 24 ms, loss 0%',`<svg viewBox="0 0 300 90" preserveAspectRatio="none" role="img" aria-label="Ping trace"><polyline fill="none" stroke="#FF2B3D" stroke-width="2" points="0,50 40,50 50,20 60,75 70,50 130,50 140,25 150,70 160,50 230,50 240,15 250,78 260,50 300,50"/></svg><div class="row">${btn('Speed test','sim','',off())}<label>${box('noop',false,'Overlay')} Overlay</label><label>${box('noop',false,'Smart Mode')} Smart Mode</label>${btn(S.wu?'Windows Update blocked':'Block Windows Update','wu',S.wu?'on':'')}</div>`)+
@@ -111,6 +129,7 @@ let from=null;
 document.addEventListener('dragstart',e=>{const r=e.target.closest?.('[data-i]');if(r){from=+r.dataset.i;e.dataTransfer.setData('text',from)}});
 document.addEventListener('dragover',e=>{if(from!==null&&e.target.closest?.('[data-i]'))e.preventDefault()});
 document.addEventListener('drop',e=>{const r=e.target.closest?.('[data-i]');if(r&&from!==null){e.preventDefault();move(from,+r.dataset.i)}from=null});
+document.querySelectorAll('[data-w]').forEach(b=>b.onclick=()=>window.__TAURI__.window.getCurrentWindow()[b.dataset.w]());
 $('gear').onclick=()=>{S.tab='Settings';S.msg='';render()};
 const call=(c,a)=>window.__TAURI__.core.invoke(c,a);
 async function clean(deep){if(S.busy)return;S.busy='ram';S.last=Date.now();S.freed='';render();try{S.freed=await call('ram_clean',{deep,whitelist:S.white});log(S.freed)}catch(e){S.freed=String(e)}S.busy='';render()}
