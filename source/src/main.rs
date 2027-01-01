@@ -2,6 +2,7 @@
 // Toxic: live figures and RAM cleaning. Other screens are still demo.
 use std::{sync::Mutex, time::Instant};
 mod ram;
+mod sys;
 use sysinfo::{Networks, System};
 
 struct Mon { sys: System, net: Networks, last: Instant }
@@ -53,7 +54,7 @@ fn fail(msg: &str) {
 }
 
 fn main() {
-    log("--- Toxic 0.2.1 starting ---");
+    log("--- Toxic 0.3.0 starting ---");
     std::panic::set_hook(Box::new(|info| fail(&info.to_string())));
     match tauri::webview_version() {
         Ok(v) => log(&format!("WebView2 {v}")),
@@ -63,7 +64,7 @@ fn main() {
     log("system figures ready");
     let result = tauri::Builder::default()
         .manage(Mutex::new(mon))
-        .invoke_handler(tauri::generate_handler![stats, ram::open_apps, ram::ram_clean])
+        .invoke_handler(tauri::generate_handler![stats, ram::open_apps, ram::ram_clean, sys::cleanup, sys::startup_list, sys::startup_set, sys::autostart, sys::close_apps, sys::ping])
         .setup(|_| { log("window created"); Ok(()) })
         .on_page_load(|_, _| log("page loaded"))
         .run(tauri::generate_context!());

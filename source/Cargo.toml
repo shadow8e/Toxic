@@ -1,6 +1,6 @@
 [package]
 name = "toxic"
-version = "0.2.1"
+version = "0.3.0"
 edition = "2021"
 [build-dependencies]
 tauri-build = "2"
@@ -17,3 +17,6 @@ codegen-units = 1
 [dependencies.windows-sys]
 version = "0.59"
 features = ["Win32_Foundation","Win32_System_ProcessStatus","Win32_System_Threading","Win32_UI_WindowsAndMessaging","Win32_UI_Shell"]
+
+[dependencies.winreg]
+version = "0.55"

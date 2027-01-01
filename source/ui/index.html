@@ -51,7 +51,7 @@ main section{padding:10px 12px}main h2{margin-bottom:6px}.two .item{margin-botto
 </style></head><body>
 <div id="app">
 <header data-tauri-drag-region><span class="logo"><b>☣</b> Toxic</span><span style="flex:1" data-tauri-drag-region></span><label class="dim" hidden>Preview state <select id="demo"><option value="ok">Normal</option><option value="game">Game running</option><option value="ac">Anti-cheat running</option><option value="empty">Empty</option><option value="busy">Busy</option><option value="err">Error</option></select></label><button id="gear" aria-label="Settings">⚙</button><button class="win" data-w="minimize" aria-label="Minimize">–</button><button class="win" data-w="toggleMaximize" aria-label="Maximize">□</button><button class="win" data-w="close" aria-label="Close">✕</button></header>
-<nav id="nav"></nav><p style="margin:0;padding:6px 14px" class="warn">Version 0.2.1: live figures, RAM clean and whitelist are real. Boost, Cleanup, Network and Startup are still demo.</p><div id="note"></div><main id="main"></main>
+<nav id="nav"></nav><p style="margin:0;padding:6px 14px" class="warn">Version 0.3.0: per-app network control, GPU figures and old drivers are not built yet.</p><div id="note"></div><main id="main"></main>
 </div>
 <script>
 const TABS=['Home','RAM','Cleanup','Network','Startup','Whitelist'];
@@ -141,4 +141,4 @@ let seen='';
 async function poll(){if(document.hidden)return;try{const s=await window.__TAURI__.core.invoke('stats');S.ram=s.ram;S.total=s.total;S.cores=s.cores;S.up=s.up;S.live={GPU:0,CPU:Math.round(s.cpu),Down:s.down};const now=[S.ram,S.live.CPU,S.down=s.down.toFixed(1),s.up.toFixed(1)].join();if(now!==seen&&(S.tab==='Home'||S.tab==='RAM'&&!S.busy)){seen=now;render()}if(S.auto&&S.ram>80&&Date.now()-S.last>300000)clean(false)}catch(e){S.msg='Could not read system figures: '+e;render()}}
 setInterval(poll,2000);poll();
 render();
-</script></body></html>
+</script><script src="real.js"></script></body></html>

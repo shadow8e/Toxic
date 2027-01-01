@@ -12,11 +12,11 @@ extern "system" {
     fn NtSetSystemInformation(class: i32, info: *const u32, len: u32) -> i32;
 }
 
-const PROTECTED: &[&str] = &["system", "registry", "smss", "csrss", "wininit", "winlogon", "services", "lsass",
+pub const PROTECTED: &[&str] = &["system", "registry", "smss", "csrss", "wininit", "winlogon", "services", "lsass",
     "dwm", "audiodg", "memory compression", "msmpeng", "vgc", "vgtray", "easyanticheat", "easyanticheat_eos",
-    "beservice", "toxic", "msedgewebview2"];
+    "beservice", "toxic", "msedgewebview2", "explorer"];
 
-fn key(name: &str) -> String {
+pub fn key(name: &str) -> String {
     let n = name.to_lowercase();
     n.strip_suffix(".exe").map(str::to_owned).unwrap_or(n)
 }
@@ -28,7 +28,7 @@ fn processes() -> System {
 }
 
 /// True when Windows reports a full-screen app, game or presentation.
-fn game_running() -> bool {
+pub fn game_running() -> bool {
     let mut state = 0;
     let hr = unsafe { SHQueryUserNotificationState(&mut state) };
     hr >= 0 && matches!(state, 2..=4)
@@ -93,4 +93,24 @@ pub async fn ram_clean(deep: bool, whitelist: Vec<String>) -> Result<String, Str
     sys.refresh_memory();
     let freed = before.saturating_sub(sys.used_memory()) as f64 / 1_073_741_824.0;
     Ok(format!("Freed {freed:.1} GB. Trimmed {done} processes, skipped {kept} whitelisted.{note}"))
+}
+
+/// Visible windows belonging to the named apps.
+pub fn windows_of(names: &[String]) -> Vec<isize> {
+    unsafe extern "system" fn all(hwnd: HWND, out: LPARAM) -> i32 {
+        if IsWindowVisible(hwnd) != 0 && GetWindowTextLengthW(hwnd) > 0 {
+            (*(out as *mut Vec<isize>)).push(hwnd as isize);
+        }
+        1
+    }
+    let mut found: Vec<isize> = Vec::new();
+    unsafe { EnumWindows(Some(all), &mut found as *mut _ as LPARAM) };
+    let sys = processes();
+    found.retain(|w| {
+        let mut pid = 0;
+        unsafe { GetWindowThreadProcessId(*w as HWND, &mut pid) };
+        sys.process(sysinfo::Pid::from_u32(pid))
+            .is_some_and(|p| names.iter().any(|n| key(n) == key(&p.name().to_string_lossy())))
+    });
+    found
 }
