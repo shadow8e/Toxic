@@ -16,26 +16,51 @@ fn powershell(script: &str, vars: &[(&str, &str)]) -> Result<(), String> {
     Err(text.lines().next().unwrap_or("Windows refused the change.").to_string())
 }
 
-#[derive(serde::Serialize)]
-pub struct App { name: String, path: String, connections: usize }
+#[derive(serde::Serialize, Default)]
+pub struct App { name: String, path: String, pids: Vec<u32>, down: u64, up: u64 }
 
-/// Apps that currently hold network connections.
+#[derive(serde::Serialize)]
+pub struct Net { traced: bool, apps: Vec<App> }
+
+/// Apps holding connections or moving data.
 #[tauri::command]
-pub async fn net_apps() -> Result<Vec<App>, String> {
+pub async fn net_apps() -> Result<Net, String> {
     let out = Command::new("netstat").arg("-ano").creation_flags(HIDDEN).output().map_err(|e| e.to_string())?;
+    let rates = crate::traffic::take();
+    let mut pids: Vec<u32> = String::from_utf8_lossy(&out.stdout).lines().filter(|l| l.contains("ESTABLISHED"))
+        .filter_map(|l| l.split_whitespace().last()?.parse().ok()).collect();
+    if let Some(r) = &rates { pids.extend(r.keys()); }
+    pids.sort_unstable();
+    pids.dedup();
     let mut sys = System::new();
     sys.refresh_processes_specifics(ProcessesToUpdate::All, true, ProcessRefreshKind::nothing().with_exe(UpdateKind::Always));
     let mut apps: BTreeMap<String, App> = BTreeMap::new();
-    for line in String::from_utf8_lossy(&out.stdout).lines() {
-        if !line.contains("ESTABLISHED") { continue; }
-        let Some(pid) = line.split_whitespace().last().and_then(|p| p.parse().ok()) else { continue };
+    for pid in pids {
         let Some(process) = sys.process(Pid::from_u32(pid)) else { continue };
         let Some(path) = process.exe() else { continue };
         let name = process.name().to_string_lossy().trim_end_matches(".exe").to_string();
         if PROTECTED.contains(&key(&name).as_str()) || key(&name) == "svchost" { continue; }
-        apps.entry(key(&name)).or_insert_with(|| App { name, path: path.display().to_string(), connections: 0 }).connections += 1;
+        let app = apps.entry(key(&name)).or_insert_with(|| App { name, path: path.display().to_string(), ..Default::default() });
+        app.pids.push(pid);
+        if let Some((d, u)) = rates.as_ref().and_then(|r| r.get(&pid)) { app.down += d; app.up += u; }
     }
-    Ok(apps.into_values().collect())
+    Ok(Net { traced: rates.is_some(), apps: apps.into_values().collect() })
+}
+
+fn capture(script: &str, path: &str) -> String {
+    Command::new("powershell").args(["-NoProfile", "-STA", "-Command", script]).env("TX_PATH", path)
+        .creation_flags(HIDDEN).output().map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).unwrap_or_default()
+}
+
+/// "description|version|icon as base64 PNG" for an executable.
+#[tauri::command]
+pub async fn app_info(path: String) -> String {
+    capture("[Console]::OutputEncoding=[Text.Encoding]::UTF8; Add-Type -AssemblyName System.Drawing; $v=(Get-Item -LiteralPath $env:TX_PATH).VersionInfo; $m=New-Object IO.MemoryStream; [Drawing.Icon]::ExtractAssociatedIcon($env:TX_PATH).ToBitmap().Save($m,[Drawing.Imaging.ImageFormat]::Png); \"$($v.FileDescription)|$($v.ProductVersion)|$([Convert]::ToBase64String($m.ToArray()))\"", &path)
+}
+
+#[tauri::command]
+pub async fn pick_exe() -> String {
+    capture("Add-Type -AssemblyName System.Windows.Forms; $d=New-Object Windows.Forms.OpenFileDialog; $d.Filter='Programs|*.exe'; if($d.ShowDialog() -eq 'OK'){$d.FileName}", "")
 }
 
 fn allowed(name: &str, whitelist: &[String]) -> Result<(), String> {
@@ -57,13 +82,13 @@ pub async fn suspend(name: String, path: String, on: bool, whitelist: Vec<String
 
 /// Upload limit in Mbit/s; 0 removes it. Policies live in ActiveStore, so a reboot clears them.
 #[tauri::command]
-pub async fn upload_limit(name: String, mbit: u64, whitelist: Vec<String>) -> Result<(), String> {
+pub async fn upload_limit(name: String, mbit: f64, whitelist: Vec<String>) -> Result<(), String> {
     let policy = format!("Toxic {}", key(&name));
     let exe = format!("{}.exe", key(&name));
     let remove = "Get-NetQosPolicy -PolicyStore ActiveStore | Where-Object Name -eq $env:TX_NAME | Remove-NetQosPolicy -PolicyStore ActiveStore -Confirm:$false";
-    if mbit == 0 { return powershell(remove, &[("TX_NAME", &policy)]); }
+    if !(mbit > 0.0) { return powershell(remove, &[("TX_NAME", &policy)]); }
     allowed(&name, &whitelist)?;
-    let rate = (mbit * 1_000_000).to_string();
+    let rate = ((mbit * 1_000_000.0) as u64).to_string();
     powershell(&format!("{remove}; New-NetQosPolicy -Name $env:TX_NAME -AppPathNameMatchCondition $env:TX_EXE -ThrottleRateActionBitsPerSecond ([uint64]$env:TX_RATE) -PolicyStore ActiveStore | Out-Null"),
         &[("TX_NAME", &policy), ("TX_EXE", &exe), ("TX_RATE", &rate)])
 }

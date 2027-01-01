@@ -1,6 +1,6 @@
 [package]
 name = "toxic"
-version = "0.4.0"
+version = "0.5.0"
 edition = "2021"
 [build-dependencies]
 tauri-build = "2"
@@ -20,3 +20,6 @@ features = ["Win32_Foundation","Win32_System_ProcessStatus","Win32_System_Thread
 
 [dependencies.winreg]
 version = "0.55"
+
+[dependencies.ferrisetw]
+version = "1.2"

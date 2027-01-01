@@ -4,6 +4,7 @@ use std::{sync::Mutex, time::Instant};
 mod ram;
 mod net;
 mod sys;
+mod traffic;
 use sysinfo::{Networks, System};
 
 struct Mon { sys: System, net: Networks, last: Instant }
@@ -55,7 +56,7 @@ fn fail(msg: &str) {
 }
 
 fn main() {
-    log("--- Toxic 0.4.0 starting ---");
+    log("--- Toxic 0.5.0 starting ---");
     std::panic::set_hook(Box::new(|info| fail(&info.to_string())));
     match tauri::webview_version() {
         Ok(v) => log(&format!("WebView2 {v}")),
@@ -65,11 +66,11 @@ fn main() {
     log("system figures ready");
     let result = tauri::Builder::default()
         .manage(Mutex::new(mon))
-        .invoke_handler(tauri::generate_handler![stats, ram::open_apps, ram::ram_clean, sys::cleanup, sys::startup_list, sys::startup_set, sys::autostart, sys::close_apps, sys::ping, net::net_apps, net::suspend, net::upload_limit, net::block_updates, net::reset_limits])
-        .setup(|_| { log("window created"); std::thread::spawn(|| { let _ = net::lift_all(); }); Ok(()) })
+        .invoke_handler(tauri::generate_handler![stats, ram::open_apps, ram::ram_clean, sys::cleanup, sys::startup_list, sys::startup_set, sys::autostart, sys::close_apps, sys::ping, net::net_apps, net::suspend, net::upload_limit, net::block_updates, net::reset_limits, net::app_info, net::pick_exe])
+        .setup(|_| { log("window created"); std::thread::spawn(|| { let _ = net::lift_all(); traffic::start(); }); Ok(()) })
         .on_page_load(|_, _| log("page loaded"))
         // The event loop never returns, so lift limits when the window closes.
-        .on_window_event(|_, event| if let tauri::WindowEvent::Destroyed = event { let _ = net::lift_all(); })
+        .on_window_event(|_, event| if let tauri::WindowEvent::Destroyed = event { traffic::stop(); let _ = net::lift_all(); })
         .run(tauri::generate_context!());
     if let Err(e) = result {
         fail(&e.to_string());
