@@ -33,16 +33,17 @@ progress{width:100%;accent-color:var(--hot)}svg{width:100%;height:90px}
 <header><h1><b>☣</b> Toxic</h1>
 <label class="dim" hidden>Preview state <select id="demo"><option value="ok">Normal</option><option value="game">Game running</option><option value="ac">Anti-cheat running</option><option value="empty">Empty</option><option value="busy">Busy</option><option value="err">Error</option></select></label>
 <button id="gear" aria-label="Settings">⚙</button></header>
-<nav id="nav"></nav><p style="margin:0;padding:6px 14px" class="warn">Test build: CPU, RAM and internet speed are real. Everything else is demo data, and nothing on your PC is changed.</p><div id="note"></div><main id="main"></main>
+<nav id="nav"></nav><p style="margin:0;padding:6px 14px" class="warn">Version 0.2: live figures, RAM clean and whitelist are real. Boost, Cleanup, Network and Startup are still demo.</p><div id="note"></div><main id="main"></main>
 </div>
 <script>
 const TABS=['Home','RAM','Cleanup','Network','Startup','Whitelist'];
 const SPEEDS=['No limit','1 Mbit/s','5 Mbit/s','20 Mbit/s'];
+const load=()=>{try{return JSON.parse(localStorage.getItem('white'))||[]}catch(e){return[]}};
 const fresh=()=>({order:[...TABS],boot:false,tray:true,top:false});
-const S={tab:'Home',demo:'ok',ram:0,total:0,cores:0,up:0,freed:'',busy:'',deep:false,auto:true,clean:false,confirm:false,sub:'Files',scan:false,msg:'',find:'',all:'No limit',others:'1 Mbit/s',wu:false,set:fresh(),log:[],
+const S={tab:'Home',demo:'ok',ram:0,total:0,cores:0,up:0,freed:'',busy:'',deep:false,auto:false,clean:false,confirm:false,sub:'Files',scan:false,msg:'',find:'',all:'No limit',others:'1 Mbit/s',wu:false,set:fresh(),log:[],
 live:{GPU:31,CPU:22,Down:42},
 apps:[['Steam',38.2,.4,142],['Discord',.3,.2,4],['Opera',4.1,.3,31],['OneDrive',.1,6.8,12]].map(a=>({n:a[0],d:a[1],u:a[2],h:a[3],dl:'No limit',ul:'No limit',sus:false,pri:false})),
-white:['Discord'],open:['Steam','Opera','OneDrive','Discord','OBS Studio'],
+white:load(),open:[],
 start:[['Discord','Voice and chat','%LocalAppData%\\Discord\\Update.exe','Slowed last boot by 2.1 s',true],['Steam','Game launcher','C:\\Program Files (x86)\\Steam\\steam.exe','Slowed last boot by 3.4 s',true],['OneDrive','Cloud file sync','C:\\Program Files\\Microsoft OneDrive\\OneDrive.exe','',true],['Adobe Updater','Checks for Adobe updates','C:\\Program Files (x86)\\Common Files\\Adobe\\updater.exe','Re-enabled itself',true]].map(a=>({n:a[0],desc:a[1],path:a[2],note:a[3],on:a[4]})),
 files:[['Temporary files',1800],['Recycle Bin',640,1],['Windows Update downloads',2300],['Delivery Optimization',450],['Shader caches',910,1],['Thumbnail cache',120],['Crash reports and dumps',380],['Prefetch',60,1],['DNS cache',1],['Internet cache',290],['Windows setup logs',45]].map(a=>({n:a[0],mb:a[1],check:!!a[2],t:!a[2]})),
 old:[['USB flash drive','Last connected 12 March 2025'],['Old monitor','Last connected 2 August 2025'],['NVIDIA display driver 551.23','Backed up before removal']].map(a=>({n:a[0],s:a[1],t:false})),
@@ -86,7 +87,7 @@ $('note').textContent=game()?'A game is running. RAM clean, Boost, cleanup and s
 $('main').innerHTML=views[S.tab]()}
 function move(from,to){const o=S.set.order;o.splice(to,0,...o.splice(from,1));render()}
 function addWhite(n){if(n&&!white(n)){S.white.push(n);const a=S.apps.find(a=>a.n===n);if(a)Object.assign(a,{dl:'No limit',ul:'No limit',sus:false,pri:false});log(n+' added to whitelist')}}
-document.addEventListener('click',e=>{const el=e.target.closest('[data-a]');if(!el)return;const [a,x,y]=el.dataset.a.split(':');S.msg='';if(a==='ram'||a==='boost'){S.msg='Not built yet. Nothing was changed.';return render()}
+document.addEventListener('click',e=>{const el=e.target.closest('[data-a]');if(!el)return;const [a,x,y]=el.dataset.a.split(':');S.msg='';if(a==='ram'){clean(S.deep);return}if(a==='boost'){S.msg='Not built yet. Nothing was changed.';return render()}
 if(a==='tab')S.tab=x;else if(a==='sub')S.sub=x;else if(a==='tick')S[x][y].t=el.checked;
 else if(a==='deep'||a==='auto')S[a]=el.checked;else if(a==='noop')return;
 else if(a==='scan')return run('scan',()=>S.scan=true);
@@ -111,7 +112,14 @@ document.addEventListener('dragstart',e=>{const r=e.target.closest?.('[data-i]')
 document.addEventListener('dragover',e=>{if(from!==null&&e.target.closest?.('[data-i]'))e.preventDefault()});
 document.addEventListener('drop',e=>{const r=e.target.closest?.('[data-i]');if(r&&from!==null){e.preventDefault();move(from,+r.dataset.i)}from=null});
 $('gear').onclick=()=>{S.tab='Settings';S.msg='';render()};
-async function poll(){try{const s=await window.__TAURI__.core.invoke('stats');S.ram=s.ram;S.total=s.total;S.cores=s.cores;S.up=s.up;S.live={GPU:0,CPU:Math.round(s.cpu),Down:s.down};if(S.tab==='Home'||S.tab==='RAM'&&!S.busy)render()}catch(e){S.msg='Could not read system figures: '+e;render()}}
-setInterval(poll,1500);poll();
+const call=(c,a)=>window.__TAURI__.core.invoke(c,a);
+async function clean(deep){if(S.busy)return;S.busy='ram';S.last=Date.now();S.freed='';render();try{S.freed=await call('ram_clean',{deep,whitelist:S.white});log(S.freed)}catch(e){S.freed=String(e)}S.busy='';render()}
+async function apps(){try{S.open=await call('open_apps');if(S.tab==='Whitelist')render()}catch(e){S.msg=String(e);render()}}
+const save=()=>{try{localStorage.setItem('white',JSON.stringify(S.white))}catch(e){}};
+document.addEventListener('click',e=>{if(e.target.closest('[data-a="tab:Whitelist"]'))apps();save()});
+document.addEventListener('change',save);
+let seen='';
+async function poll(){if(document.hidden)return;try{const s=await window.__TAURI__.core.invoke('stats');S.ram=s.ram;S.total=s.total;S.cores=s.cores;S.up=s.up;S.live={GPU:0,CPU:Math.round(s.cpu),Down:s.down};const now=[S.ram,S.live.CPU,S.down=s.down.toFixed(1),s.up.toFixed(1)].join();if(now!==seen&&(S.tab==='Home'||S.tab==='RAM'&&!S.busy)){seen=now;render()}if(S.auto&&S.ram>80&&Date.now()-S.last>300000)clean(false)}catch(e){S.msg='Could not read system figures: '+e;render()}}
+setInterval(poll,2000);poll();
 render();
 </script></body></html>

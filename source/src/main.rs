@@ -1,6 +1,7 @@
 #![windows_subsystem = "windows"]
-// Read-only test build: it reads system figures and changes nothing.
+// Toxic: live figures and RAM cleaning. Other screens are still demo.
 use std::{sync::Mutex, time::Instant};
+mod ram;
 use sysinfo::{Networks, System};
 
 struct Mon { sys: System, net: Networks, last: Instant }
@@ -52,17 +53,17 @@ fn fail(msg: &str) {
 }
 
 fn main() {
-    log("--- Toxic 0.1.1 starting ---");
+    log("--- Toxic 0.2.0 starting ---");
     std::panic::set_hook(Box::new(|info| fail(&info.to_string())));
     match tauri::webview_version() {
         Ok(v) => log(&format!("WebView2 {v}")),
         Err(e) => return fail(&format!("WebView2 runtime not found: {e}")),
     }
-    let mon = Mon { sys: System::new_all(), net: Networks::new_with_refreshed_list(), last: Instant::now() };
+    let mon = Mon { sys: System::new(), net: Networks::new_with_refreshed_list(), last: Instant::now() };
     log("system figures ready");
     let result = tauri::Builder::default()
         .manage(Mutex::new(mon))
-        .invoke_handler(tauri::generate_handler![stats])
+        .invoke_handler(tauri::generate_handler![stats, ram::open_apps, ram::ram_clean])
         .setup(|_| { log("window created"); Ok(()) })
         .on_page_load(|_, _| log("page loaded"))
         .run(tauri::generate_context!());
