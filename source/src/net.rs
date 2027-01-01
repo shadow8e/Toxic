@@ -1,4 +1,4 @@
-//! Network control with Windows' own firewall and QoS policies. No driver.
+//! App list, suspend (Windows firewall) and update blocking. Speed limits are in shaper.rs.
 use crate::ram::{key, PROTECTED};
 use std::{collections::BTreeMap, os::windows::process::CommandExt, process::Command};
 use sysinfo::{Pid, ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
@@ -20,7 +20,7 @@ fn powershell(script: &str, vars: &[(&str, &str)]) -> Result<(), String> {
 pub struct App { name: String, path: String, pids: Vec<u32>, down: u64, up: u64 }
 
 #[derive(serde::Serialize)]
-pub struct Net { traced: bool, apps: Vec<App> }
+pub struct Net { shaper: String, traced: bool, apps: Vec<App> }
 
 /// Apps holding connections or moving data.
 #[tauri::command]
@@ -44,7 +44,7 @@ pub async fn net_apps() -> Result<Net, String> {
         app.pids.push(pid);
         if let Some((d, u)) = rates.as_ref().and_then(|r| r.get(&pid)) { app.down += d; app.up += u; }
     }
-    Ok(Net { traced: rates.is_some(), apps: apps.into_values().collect() })
+    Ok(Net { shaper: crate::shaper::status(), traced: rates.is_some(), apps: apps.into_values().collect() })
 }
 
 fn capture(script: &str, path: &str) -> String {
@@ -80,19 +80,6 @@ pub async fn suspend(name: String, path: String, on: bool, whitelist: Vec<String
         &[("TX_RULE", &rule), ("TX_PATH", &path)])
 }
 
-/// Upload limit in Mbit/s; 0 removes it. Policies live in ActiveStore, so a reboot clears them.
-#[tauri::command]
-pub async fn upload_limit(name: String, mbit: f64, whitelist: Vec<String>) -> Result<(), String> {
-    let policy = format!("Toxic {}", key(&name));
-    let exe = format!("{}.exe", key(&name));
-    let remove = "Get-NetQosPolicy -PolicyStore ActiveStore | Where-Object Name -eq $env:TX_NAME | Remove-NetQosPolicy -PolicyStore ActiveStore -Confirm:$false";
-    if !(mbit > 0.0) { return powershell(remove, &[("TX_NAME", &policy)]); }
-    allowed(&name, &whitelist)?;
-    let rate = ((mbit * 1_000_000.0) as u64).to_string();
-    powershell(&format!("{remove}; New-NetQosPolicy -Name $env:TX_NAME -AppPathNameMatchCondition $env:TX_EXE -ThrottleRateActionBitsPerSecond ([uint64]$env:TX_RATE) -PolicyStore ActiveStore | Out-Null"),
-        &[("TX_NAME", &policy), ("TX_EXE", &exe), ("TX_RATE", &rate)])
-}
-
 #[tauri::command]
 pub async fn block_updates(on: bool) -> Result<(), String> {
     let remove = "Get-NetFirewallRule -DisplayName 'Toxic updates' -ErrorAction SilentlyContinue | Remove-NetFirewallRule";
@@ -106,4 +93,4 @@ pub fn lift_all() -> Result<(), String> {
 }
 
 #[tauri::command]
-pub async fn reset_limits() -> Result<(), String> { lift_all() }
+pub async fn reset_limits() -> Result<(), String> { crate::shaper::clear(); lift_all() }

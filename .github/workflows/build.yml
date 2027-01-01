@@ -9,7 +9,14 @@ jobs:
         working-directory: source
         env:
           RUSTFLAGS: -C target-feature=+crt-static
+      - run: cp windivert/* target/release/
+        shell: bash
+        working-directory: source
       - uses: actions/upload-artifact@v6
         with:
           name: Toxic
-          path: source/target/release/toxic.exe
+          path: |
+            source/target/release/toxic.exe
+            source/target/release/WinDivert.dll
+            source/target/release/WinDivert64.sys
+            source/target/release/WinDivert-LICENSE
