@@ -7,6 +7,7 @@ mod sys;
 mod traffic;
 mod limits;
 mod shaper;
+mod live;
 use sysinfo::{Networks, System};
 
 struct Mon { sys: System, net: Networks, last: Instant }
@@ -58,7 +59,7 @@ fn fail(msg: &str) {
 }
 
 fn main() {
-    log("--- Toxic 0.6.0 starting ---");
+    log("--- Toxic 0.7.0 starting ---");
     std::panic::set_hook(Box::new(|info| fail(&info.to_string())));
     match tauri::webview_version() {
         Ok(v) => log(&format!("WebView2 {v}")),
@@ -68,7 +69,7 @@ fn main() {
     log("system figures ready");
     let result = tauri::Builder::default()
         .manage(Mutex::new(mon))
-        .invoke_handler(tauri::generate_handler![stats, ram::open_apps, ram::ram_clean, sys::cleanup, sys::startup_list, sys::startup_set, sys::autostart, sys::close_apps, sys::ping, net::net_apps, net::suspend, shaper::set_rules, net::block_updates, net::reset_limits, net::app_info, net::pick_exe])
+        .invoke_handler(tauri::generate_handler![stats, ram::open_apps, ram::ram_clean, sys::cleanup, sys::startup_list, sys::startup_set, sys::autostart, sys::close_apps, sys::ping, net::net_apps, net::suspend, shaper::set_rules, net::block_updates, net::reset_limits, net::app_info, net::pick_exe, live::hogs, live::gpu])
         .setup(|_| { log("window created"); std::thread::spawn(|| { let _ = net::lift_all(); traffic::start(); }); shaper::start(); Ok(()) })
         .on_page_load(|_, _| log("page loaded"))
         // The event loop never returns, so lift limits when the window closes.

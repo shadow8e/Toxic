@@ -27,7 +27,7 @@ S.busy='';if(del&&!X.err){X.err='Freed '+mb(freed)+'. Files in use or protected 
 
 const beatBox=()=>{const last=X.pings.at(-1),ms=last==null?'no reply':last+' ms',lost=X.pings.filter(p=>p==null).length;
 const beat=[0,1,2,3,4,5,6,7].map(i=>`${i*100},50 ${i*100+35},50 ${i*100+42},${last==null?50:25} ${i*100+50},${last==null?50:82} ${i*100+58},50`).join(' ');
-return sec(`Ping ${X.pings.length?ms:'...'}, ${lost} lost of ${X.pings.length}`,`<div class="ekg"><svg viewBox="0 0 800 100" preserveAspectRatio="none" style="animation-duration:${last==null?4:Math.min(3,.6+last/100)}s"><polyline points="${beat}" fill="none" stroke="${last==null||last>100?'#FF9A2E':'#FF2B3D'}" stroke-width="2.5"/></svg></div><small>TCP connect time to 1.1.1.1</small>`)};
+const p=N.apps.find(a=>a.name===N.sel);return sec(`${p?esc(title(p))+': down '+speed(p.down)+', up '+speed(p.up)+'. ':''}Ping ${X.pings.length?ms:'...'}, ${lost} lost of ${X.pings.length}`,`<div class="ekg"><svg viewBox="0 0 800 100" preserveAspectRatio="none" style="animation-duration:${last==null?4:Math.min(3,.6+last/100)}s"><polyline points="${beat}" fill="none" stroke="${last==null||last>100?'#FF9A2E':'#FF2B3D'}" stroke-width="2.5"/></svg></div><small>TCP connect time to 1.1.1.1</small>`)};
 
 views.Startup=()=>sec('Starts with Windows',(X.err?`<p class="warn">${esc(X.err)}</p>`:'')+(X.start.length?X.start.map((a,i)=>item(a.name,esc(a.path),xb(a.on?'On':'Off','st:'+i,a.on?'on':''))).join(''):'<p class="dim">No registry startup entries found.</p>'));
 
